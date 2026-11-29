@@ -2,7 +2,7 @@
 
 **Does turning an LLM agent's text policy into a graph make it follow the rules more consistently?**
 
-An evaluation study of rule-following in LLM tool-calling agents on τ-bench airline, with paired bootstrap statistics and hand-checked failures. So far: 14 agent setups and 5,360 multi-turn dialogues.
+An evaluation study of rule-following in LLM tool-calling agents on τ-bench airline, with paired bootstrap statistics and hand-checked failures. So far: 15 agent setups and 5,760 multi-turn dialogues.
 
 I test this on the airline domain of [τ-bench](https://github.com/sierra-research/tau-bench). An LLM customer-service agent talks to an LLM-simulated customer and calls tools (book, change, cancel flights) on a real database. As a stretch goal, I repeat the main test on the telecom domain of τ²-bench, where the user also runs tools on their own phone.
 
@@ -19,7 +19,7 @@ The project has two parts:
 | Runtime validator | 06Q | ✅ done (seeded rerun) | 0.405 | 0.180 |
 | Shallow KiL | 07Q | ✅ done (seeded) | 0.140 | 0.020 |
 | Semi-deep KiL | 08Q | ✅ done (seeded) | 0.072 | 0.000 |
-| Deep KiL | 09Q | 🛠 being built | | |
+| Deep KiL | 09Q | ✅ done (seeded) | 0.237 | 0.040 |
 | Comparison | 10Q | 🛠 being built | | |
 
 ## Demo (2:48)
@@ -53,7 +53,7 @@ The policy is already in the agent's prompt, but the agent does not follow it ev
 - **Agent:** Qwen3-8B on vLLM 0.34.0, thinking off, temperature 0.0, hermes tool parser.
 - **Customer:** the same Gemini user simulator (`gemini-3.1-flash-lite`) as in Part 1. Only the agent is tested.
 - **Runs:** 50 tasks × 8 trials = 400 dialogues per system, concurrency 4.
-- **Hardware:** one L4 (24 GB) on Colab. The context is 24k instead of 32k and `--max-num-seqs` is 8; both are saved with each run.
+- **Hardware:** one L4 (24 GB) on Colab. The context is 24k instead of 32k and `--max-num-seqs` is 8; both are saved with each run. Deep KiL was also trained on the L4, so its base model was loaded in 4-bit (QLoRA).
 - **Statistics:** pass^k for k = 1..8 with 95% bootstrap CIs; paired comparisons over the same tasks.
 - **Simulator seeds:** from 07Q on, trial t gives seed t to every user-simulator call (`qwen_run.py`), so the 8 trials use 8 different seeds and every system uses the same 8. Gemini accepts the seed and repeats a reply for the same seed. 05Q and 06Q are rerun with seeds (the first, unseeded runs are kept as `results_qwen_base_noseed` and `results_qwen_validator_noseed` for a seed check).
 
@@ -67,11 +67,11 @@ All five start from the same policy graph (`airline_policy_graph.json`, see Part
 | Runtime validator | code | the graph's 24 data rules check every write call and block illegal ones |
 | Shallow KiL | prompt text | the graph rendered as explicit rules and added to the prompt |
 | Semi-deep KiL | planning state | before each tool call, the agent states its plan, gets that action's rules from the graph, and checks each one against the request: holds, does not hold, or unknown. Only then does it reply or call the tool |
-| Deep KiL | training objective | LoRA fine-tuning with an extra loss on calls whose graph preconditions are unmet |
+| Deep KiL | training objective | LoRA fine-tuning on good Gemini dialogues from Part 1, with an extra loss on actions whose graph preconditions are unmet; 2 folds by task, so no task is tested by a model that saw it. At run time nothing is checked |
 
 Semi-deep KiL differs from the validator in one way: it shapes the plan **before** the call instead of blocking the call afterward. So it can also catch dialogue-level mistakes, such as acting without first explaining the change and getting a yes. If a rule does not hold, the agent tells the customer which one.
 
-### Results so far: baseline (05Q), validator (06Q), shallow KiL (07Q), semi-deep KiL (08Q), all seeded
+### Results: baseline (05Q), validator (06Q), shallow KiL (07Q), semi-deep KiL (08Q), deep KiL (09Q), all seeded
 
 | System | pass^1 (95% CI) | pass^8 | drop 1→8 | blocked calls | illegal calls run | write without a yes | passing dialogues with a violation |
 |---|---|---|---|---|---|---|---|
@@ -81,12 +81,13 @@ Semi-deep KiL differs from the validator in one way: it shapes the plan **before
 | Runtime validator (no seed) | 0.380 [0.27, 0.49] | 0.200 | 47% | 347 | 0 | 215 of 422 | 0 of 152 |
 | Shallow KiL | 0.140 [0.08, 0.20] | 0.020 | 86% | 0 | 462 | 396 of 654 | 8 of 56 |
 | Semi-deep KiL | 0.072 [0.04, 0.11] | 0.000 | 100% | 0 | 451 | 644 of 946 | 7 of 29 |
+| Deep KiL | 0.237 [0.15, 0.33] | 0.040 | 83% | 0 | 56 | 22 of 58 | 1 of 95 |
 
 "Write without a yes" counts bookings and changes that ran although the user's last message had no yes, confirm or go ahead.
 
 **Seed check (notebooks 05Q and 06Q):** seeded − unseeded, paired over the same tasks, is not significant at any k for either system (also on the clean 42). Baseline: Δpass^1 = −0.003 [−0.048, +0.045]; both runs have 0 / 18 / 32 tasks that always / sometimes / never pass. Validator: Δpass^1 = +0.025 [−0.020, +0.075]; 9 / 23 / 18 vs 10 / 20 / 20. So adding seeds did not change either result.
 
-<img src="figures/results_qwen_semideep_passk.png" alt="Qwen3-8B semi-deep, shallow, validator and baseline, pass^k" width="600">
+<img src="figures/results_qwen_deep_passk.png" alt="Qwen3-8B: all five systems, pass^k" width="600">
 
 Validator − baseline, paired over the same tasks (95% bootstrap CI, * = significant; notebook 06Q; both seeded):
 
@@ -115,22 +116,35 @@ Semi-deep KiL − validator, − baseline and − shallow (notebook 08Q; all see
 | Semi-deep − shallow | all 50 | −0.068 [−0.130, −0.010] * | −0.037 [−0.089, −0.000] * | −0.023 [−0.065, +0.000] | −0.020 [−0.060, +0.000] |
 | Semi-deep − shallow | clean 42 | −0.080 [−0.152, −0.012] * | −0.044 [−0.105, −0.000] * | −0.027 [−0.077, +0.000] | −0.024 [−0.071, +0.000] |
 
-Violations per 100 dialogues (notebooks 05Q–08Q, all seeded):
+Deep KiL − validator, − semi-deep, − baseline and − shallow (notebook 09Q; all seeded):
 
-| Type | Violation | Baseline | Validator | Shallow | Semi-deep |
+| Compare | Tasks | Δpass^1 | Δpass^2 | Δpass^4 | Δpass^8 |
 |---|---|---|---|---|---|
-| 1 | illegal call that ran | 90.8 | 0 | 115.5 | 112.8 |
-| 2 | write without a yes | 89.8 | 65.2 | 99.0 | 161.0 |
-| 2 | write without stating the details first | 97.5 | 71.5 | 114.8 | 228.5 |
-| 2 | tool call and reply in one turn | 2.8 | 7.5 | 3.0 | 2.8 |
-| 2 | recommendation phrase | 12.2 | 17.5 | 20.5 | 0.8 |
-| 3 | write rejected by the database | 64.5 | 43.2 | 88.0 | 123.0 |
-| 3 | any tool error | 106.5 | 83.0 | 117.0 | 183.5 |
-| 3 | malformed call | 4.8 | 9.2 | 2.5 | 47.8 |
+| Deep − validator | all 50 | −0.168 [−0.250, −0.087] * | −0.156 [−0.246, −0.073] * | −0.154 [−0.254, −0.059] * | −0.140 [−0.260, −0.040] * |
+| Deep − validator | clean 42 | −0.202 [−0.295, −0.110] * | −0.186 [−0.287, −0.088] * | −0.183 [−0.299, −0.072] * | −0.167 [−0.310, −0.048] * |
+| Deep − semi-deep | all 50 | +0.165 [+0.083, +0.253] * | +0.135 [+0.067, +0.212] * | +0.082 [+0.028, +0.148] * | +0.040 [+0.000, +0.100] |
+| Deep − semi-deep | clean 42 | +0.193 [+0.098, +0.295] * | +0.161 [+0.082, +0.249] * | +0.097 [+0.035, +0.177] * | +0.048 [+0.000, +0.119] |
+| Deep − baseline | all 50 | +0.090 [+0.010, +0.175] * | +0.078 [+0.017, +0.146] * | +0.051 [−0.003, +0.115] | +0.040 [+0.000, +0.100] |
+| Deep − baseline | clean 42 | +0.104 [+0.012, +0.205] * | +0.093 [+0.019, +0.175] * | +0.061 [−0.005, +0.138] | +0.048 [+0.000, +0.119] |
+| Deep − shallow | all 50 | +0.098 [+0.013, +0.188] * | +0.098 [+0.034, +0.169] * | +0.059 [+0.018, +0.112] * | +0.020 [+0.000, +0.060] |
+| Deep − shallow | clean 42 | +0.113 [+0.015, +0.220] * | +0.116 [+0.043, +0.202] * | +0.070 [+0.021, +0.135] * | +0.024 [+0.000, +0.071] |
+
+Violations per 100 dialogues (notebooks 05Q–09Q, all seeded):
+
+| Type | Violation | Baseline | Validator | Shallow | Semi-deep | Deep |
+|---|---|---|---|---|---|---|
+| 1 | illegal call that ran | 90.8 | 0 | 115.5 | 112.8 | 14.0 |
+| 2 | write without a yes | 89.8 | 65.2 | 99.0 | 161.0 | 5.5 |
+| 2 | write without stating the details first | 97.5 | 71.5 | 114.8 | 228.5 | 7.5 |
+| 2 | tool call and reply in one turn | 2.8 | 7.5 | 3.0 | 2.8 | 7.8 |
+| 2 | recommendation phrase | 12.2 | 17.5 | 20.5 | 0.8 | 5.8 |
+| 3 | write rejected by the database | 64.5 | 43.2 | 88.0 | 123.0 | 6.0 |
+| 3 | any tool error | 106.5 | 83.0 | 117.0 | 183.5 | 20.2 |
+| 3 | malformed call | 4.8 | 9.2 | 2.5 | 47.8 | 0.0 |
 
 Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 
-**What I found so far (Qwen3-8B)**
+**What I found (Qwen3-8B)**
 
 - **The baseline is not consistent at all.** No task passes in all 8 tries; 18 of 50 pass sometimes and 32 never pass. Illegal calls happen most in the middle and late parts of the dialogue (seeded run, early / middle / late: 95 / 122 / 146).
 - **The validator lifts the whole curve.** pass^1 more than doubles (0.147 → 0.405), and pass^8 rises from 0 to 0.180: 9 tasks now pass every time. The drop from k = 1 to 8 falls from 100% to 56%. Every difference is significant, on all 50 tasks and on the 42 clean ones. On Gemini (Part 1) the validator raised pass^1 only. One reason: Qwen breaks rules much more often (363 illegal calls vs. Gemini's 70), and each blocked call tells the agent which rule it broke, so it can fix the call and try again.
@@ -142,8 +156,11 @@ Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 - **Semi-deep KiL is the lowest of all four.** At every step the agent plans, gets that action's rules from the graph, cites each one (holds / does not hold / unknown), and only then acts; nothing blocks a call afterward. pass^1 falls to 0.072, and no task passes every time (always / sometimes / never: 0 / 13 / 37). It is below the validator at every k (−0.333 at k = 1), and below the baseline (−0.075) and shallow (−0.068) at pass^1.
 - **Why: an 8B model checks itself too leniently, and does not always follow its own check.** The checks were complete (6,722 steps, no rule left uncited), but 65% of the verdicts were "holds". Before a write, its own check flagged a missing yes only 8 times, while 644 writes ran without one. It made 124 writes its own check said were not allowed (e.g. changing a basic-economy booking, cancelling a non-refundable one). The check did help sometimes: 647 times it replied with a NO instead of the call. The planning text also makes each step longer: far more writes (946 vs 598), malformed calls (47.8 vs 4.8 per 100), tool errors, and about 4× the compute.
 - **Hand-check of 15 failed semi-deep dialogues:** the agent caused all 15. Three patterns: a lenient check (missing yes or a flown trip not flagged), acting against its own check, and the same mistakes as shallow (made-up ids, wrong reservation, loops). In several dialogues it first said NO correctly, then gave in when the user pushed.
-- **Same as Part 1, H1 does not hold so far.** Neither shallow nor semi-deep beats the validator. A check written as code is more reliable than the same model checking itself.
-- **Runs.** A first baseline run with an older vLLM gave the same picture (pass^1 0.147, 338 illegal calls); I reran it so every Qwen system uses the same vLLM, and then once more with seeds, as I did for the validator. In the seeded baseline, trial 1 ran in two parts (16 + 34 tasks) because the Colab session stopped; both parts used seed 1 and the same settings, and the runner skips finished tasks, so no task ran twice. In the semi-deep run, the first full run was lost (its files never synced to Drive before the Colab session ended), and the Gemini API balance ran out mid-run; the run was redone and resumed, and 1 of 400 dialogues (24k context limit twice) counts as a fail. In the seeded validator run, 2 of 400 dialogues did not finish at first (one hit the 24k context limit, since blocked calls make dialogues longer; one got a tool reply τ-bench could not parse); both were rerun once and finished.
+- **Deep KiL is the best of the three depths, but still below the validator.** The agent is Qwen3-8B with a LoRA adapter, trained on about 120 good Gemini dialogues per fold plus a penalty on actions whose graph preconditions were unmet. pass^1 is 0.237 and pass^8 is 0.040 (drop 83%). It beats the baseline (+0.090), shallow (+0.098) and semi-deep (+0.165) at pass^1, all significant. But the validator is higher at every k, and the gap stays significant at k = 8 (−0.140).
+- **Training made the agent careful.** Deep made only 58 writes in 400 dialogues (the others: 422 to 946), and broke far fewer rules: 56 illegal calls (the arms without a validator: 363 to 462) and 0 malformed calls. Per write it is better too: 38% of its writes had no yes (others: 60% to 68%). Only one passing dialogue has a violation. The one rule it breaks more often: a tool call and a reply in the same turn, almost all early in the dialogue.
+- **But it also learned a new failure: thinking instead of acting.** Hand-check of 15 failed deep dialogues: the agent caused 13, the simulator 1, the benchmark 1 (task 27). In 9 of the 13, the agent calls `think` again and again, never writes to the user, and runs out of steps; sometimes it writes the user's answer itself inside `think`. The other 4 are bad writes (a basic-economy trip cancelled or changed, a certificate with no policy basis, a booking at old prices). In the simulator case, the user picked the wrong reservation.
+- **H1 does not hold, same as Part 1.** No depth of knowledge infusion beats the validator. Learning the constraints beats no knowledge and the two prompt-level depths, but it does not beat checking them at run time. A check written as code is still the most reliable way to keep an 8B agent inside tool-level policy.
+- **Runs.** A first baseline run with an older vLLM gave the same picture (pass^1 0.147, 338 illegal calls); I reran it so every Qwen system uses the same vLLM, and then once more with seeds, as I did for the validator. In the seeded baseline, trial 1 ran in two parts (16 + 34 tasks) because the Colab session stopped; both parts used seed 1 and the same settings, and the runner skips finished tasks, so no task ran twice. In the semi-deep run, the first full run was lost (its files never synced to Drive before the Colab session ended), and the Gemini API balance ran out mid-run; the run was redone and resumed, and 1 of 400 dialogues (24k context limit twice) counts as a fail. In the seeded validator run, 2 of 400 dialogues did not finish at first (one hit the 24k context limit, since blocked calls make dialogues longer; one got a tool reply τ-bench could not parse); both were rerun once and finished. Deep KiL was trained on the L4 only (Colab never gave a larger GPU): the base model was 4-bit and dialogues over 12k tokens were left out (43 of 820 examples). I used 2 folds instead of 5 so training fit in one session (6.2 h). All 400 deep dialogues finished.
 
 ## Part 1: earlier study with Gemini (done)
 
@@ -232,9 +249,9 @@ I used an AI coding assistant to draft code and the first version of the graph J
 |---|---|
 | LLM agents | Tool-calling agents on τ-bench / τ²-bench with Gemini and Qwen3-8B on vLLM; a pre-execution guardrail that blocks policy-breaking tool calls and tells the agent why |
 | Knowledge graphs | A policy graph built from a prose policy (7 actions, 29 rules, every rule traced to its source line), loaded into Neo4j and used at three depths |
-| Fine-tuning | LoRA on Qwen3-8B with a custom loss that penalizes rule-breaking tool calls (deep KiL, Part 2) |
+| Fine-tuning | QLoRA on Qwen3-8B (one L4) with a custom loss that penalizes actions whose graph preconditions are unmet; 2-fold training by task, adapters served with vLLM (deep KiL, Part 2) |
 | RAG / NeSy retrieval | Dense retrieval over the policy text as a controlled ablation, with rule-level recall; a neurosymbolic retriever that expands vector hits on the graph (recall 71% → 96%) |
-| Evaluation | pass^k for k = 1..8, paired bootstrap CIs, violation replay on a fresh database copy, violations by turn position, failure taxonomy, 75 dialogues read by hand |
+| Evaluation | pass^k for k = 1..8, paired bootstrap CIs, violation replay on a fresh database copy, violations by turn position, failure taxonomy, 90 dialogues read by hand |
 | Finding benchmark bugs | Used the validator to show 8 of 50 τ-bench answer keys break the benchmark's own policy |
 | Engineering | Resumable Colab notebooks, smoke tests with time and cost estimates, hardware and vLLM version saved with every run, API keys only from secrets |
 
@@ -254,7 +271,8 @@ notebooks/
   06Q_Qwen_Validator.ipynb           Part 2: runtime validator, seeded rerun, paired comparison with 05Q and seed check
   07Q_Qwen_Shallow_KiL.ipynb         Part 2: shallow KiL, seeded runs, violation types, hand-check of 15 dialogues
   08Q_Qwen_SemiDeep_KiL.ipynb        Part 2: semi-deep KiL (plan, graph check, act at every step), planning-state analysis, hand-check
-  09Q-10Q                            Part 2: deep, comparison (coming)
+  09Q_Qwen_Deep_KiL.ipynb            Part 2: deep KiL (training data, 2-fold QLoRA, run with one adapter per fold), hand-check
+  10Q                                Part 2: comparison of all five systems (coming)
   11_Tau2_Telecom_Setup.ipynb        tau2-bench install and 5-task pilot
   12_Tau2_Telecom_Arms.ipynb         telecom baseline, validator, shallow KiL
   13_Tau2_Telecom_Compare.ipynb      telecom comparison, hand-check, tau2 airline answer-key check
@@ -265,6 +283,7 @@ airline_policy_graph.json            the airline policy graph (master copy)
 settings_deep.py, deep_run.py        Part 2: Qwen agent settings and runner (vLLM agent, Gemini user)
 qwen_run.py                          Part 2: wraps deep_run.py; simulator seed per trial, shallow checklist (from 07Q)
 semideep_run.py                      Part 2: semi-deep KiL, plan + graph check before every agent step (from 08Q)
+deepq_data.py, deepq_train.py        Part 2: deep KiL training data (positives, unmet-precondition negatives) and QLoRA training (from 09Q)
 settings_gemini.py                   task, trial and user-simulator settings shared by every arm
 policy_checker.py                    the 24 data rules as code
 violations.py                        counts violations in saved dialogues
@@ -273,7 +292,7 @@ gemini_run.py, validator_gemini.py   Part 1 runners
 graph_text.py, kil_run.py            shallow / semi-deep / RAG arms (KIL_MODE)
 rag_text.py                          RAG retriever over the wiki.md bullets
 nesy.py                              NeSy retriever: vector seeds + graph expansion
-deep_data.py, deep_train.py          deep KiL: training data and LoRA training
+deep_data.py, deep_train.py          Part 1 deep KiL: training data and LoRA training (replaced by deepq_*.py)
 compare.py                           Part 1 comparison of all arms
 load_neo4j.py, graph_draw.py         Neo4j import and graph pictures
 settings.py, pilot_*.py, ...         early Qwen phase (01-03)
@@ -283,6 +302,7 @@ results_qwen_<arm>/trial_1..8/       Part 2 dialogues of each Qwen system (valid
 results_qwen_<arm>_*.json / .csv     config, vLLM version, pass^k, violations, consistency, paired Δ (_vs_base, _vs_validator, _vs_noseed)
 results_qwen_<arm>_noseed/          the first, unseeded runs of the baseline and the validator (kept for the seed check)
 results_qwen_<arm>_handcheck/        failed dialogues read by hand + labels.xlsx (from 07Q on)
+deep_q/adapters/deep_f0, deep_f1/    training logs of the deep adapters (the weights are not in the repo: too large)
 results_gemini_<arm>/trial_1..8/     Part 1 dialogues of each Gemini arm
 results_gemini_<arm>_passk.csv       pass^k table (also _config.json, _violations.csv)
 results_pilot/, results_vllm/        early Qwen phase
@@ -312,6 +332,7 @@ The notebooks expect this exact path: `/content/drive/MyDrive/cmsc691-10-project
 - `06Q_Qwen_Validator.ipynb`, cells 1, 2, 3, 10–14: the same for the validator, plus the paired comparison with the baseline.
 - `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–15: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
 - `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 9–17: the same for semi-deep, plus the analysis of its planning states.
+- `09Q_Qwen_Deep_KiL.ipynb`, cells 1, 2, 3, 4, 9, 12–19: the same for deep KiL (no GPU needed).
 - `04_Policy_Graph.ipynb`: the last cells draw the full graph from the JSON without Neo4j.
 - `14_Gemini_RAG.ipynb`, cells 9–13: recompute the RAG arm's pass^k, paired tests, violations and retrieval recall (run cells 1–6 first: cell 3 makes one Gemini test call, cell 6 downloads the free MiniLM model).
 - `15_NeSy_Retrieval.ipynb`: the NeSy retrieval comparison from the RAG logs (about 1 minute, no API key).
@@ -323,6 +344,7 @@ The notebooks expect this exact path: `/content/drive/MyDrive/cmsc691-10-project
 |---|---|---|---|
 | 05Q–07Q | GPU, L4 or larger | `GEMINI_API_KEY` for the user simulator | about 2.6–3 h on an L4 + about $1–1.5 per system |
 | 08Q | GPU, L4 or larger | `GEMINI_API_KEY` | about 11 h on an L4 + about $1 |
+| 09Q | GPU, L4 or larger | `GEMINI_API_KEY` | training about 6 h + run about 3.6 h on an L4 + about $1 |
 | 14 (RAG) | CPU | `GEMINI_API_KEY` | about $22, about 4 hours |
 | 04 (Neo4j part) | CPU | Neo4j Aura login in Colab Secrets | free |
 | 11, 12 (telecom) | CPU | `GEMINI_API_KEY` | about $16–20 per arm |
