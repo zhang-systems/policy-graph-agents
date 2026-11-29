@@ -1,0 +1,72 @@
+{
+  "dialogues": 400,
+  "passed": 95,
+  "blocked": 0,
+  "g1_calls": 58,
+  "types": {
+    "illegal": {
+      "count": 56,
+      "early": 5,
+      "middle": 21,
+      "late": 30,
+      "passing dialogues with it": 1
+    },
+    "g1_no_yes": {
+      "count": 22,
+      "early": 0,
+      "middle": 10,
+      "late": 12,
+      "passing dialogues with it": 1
+    },
+    "no_explain": {
+      "count": 30,
+      "early": 2,
+      "middle": 14,
+      "late": 14,
+      "passing dialogues with it": 2
+    },
+    "g3_call_and_reply": {
+      "count": 31,
+      "early": 27,
+      "middle": 3,
+      "late": 1,
+      "passing dialogues with it": 10
+    },
+    "g2_recommend": {
+      "count": 23,
+      "early": 6,
+      "middle": 6,
+      "late": 11,
+      "passing dialogues with it": 4
+    },
+    "db_rejected": {
+      "count": 24,
+      "early": 2,
+      "middle": 13,
+      "late": 9,
+      "passing dialogues with it": 5
+    },
+    "tool_error": {
+      "count": 81,
+      "early": 39,
+      "middle": 27,
+      "late": 15,
+      "passing dialogues with it": 13
+    },
+    "malformed": {
+      "count": 0,
+      "early": 0,
+      "middle": 0,
+      "late": 0,
+      "passing dialogues with it": 0
+    }
+  },
+  "illegal": 56,
+  "g1_miss": 22,
+  "arg_err": 24,
+  "early": 5,
+  "middle": 21,
+  "late": 30,
+  "passed dialogues": 95,
+  "passed with \u22651 illegal": 1
+}

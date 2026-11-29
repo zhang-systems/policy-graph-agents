@@ -1,0 +1,22 @@
+{
+  "agent": "Qwen/Qwen3-8B + deep-KiL LoRA (one adapter per fold)",
+  "user": "gemini-3.1-flash-lite",
+  "arm": "deep",
+  "validator": false,
+  "policy": "wiki.md only; the graph is in the LoRA weights",
+  "adapters": {
+    "deep-f0": "4bit-nf4 (QLoRA)",
+    "deep-f1": "4bit-nf4 (QLoRA)"
+  },
+  "fold_of_task": "task % 2 (even / odd)",
+  "simulator_seed": "trial number (trial_1 -> 1 ... trial_8 -> 8)",
+  "agent_temperature": 0.0,
+  "user_temperature": [
+    "line 12: from settings_gemini import MODEL as USER_MODEL, NUM_RETRIES, CALL_TIMEOUT, USER_TEMPERATU",
+    "line 37: kwargs[\"temperature\"] = USER_TEMPERATURE"
+  ],
+  "gpu": "NVIDIA L4",
+  "max_model_len": 24576,
+  "max_num_seqs": 8,
+  "vllm": "0.34.0"
+}
