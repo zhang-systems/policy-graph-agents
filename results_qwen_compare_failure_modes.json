@@ -1,0 +1,30 @@
+{
+  "confirmed": 42,
+  "rows": 42,
+  "counts": {
+    "shallow": {
+      "confirmation": 7,
+      "rule": 4,
+      "arguments": 11,
+      "partial": 2,
+      "talked out": 1,
+      "loop / no reply": 4
+    },
+    "semideep": {
+      "confirmation": 13,
+      "rule": 9,
+      "arguments": 10,
+      "partial": 1,
+      "talked out": 3,
+      "loop / no reply": 2
+    },
+    "deep": {
+      "confirmation": 4,
+      "rule": 5,
+      "arguments": 9,
+      "partial": 0,
+      "talked out": 1,
+      "loop / no reply": 9
+    }
+  }
+}

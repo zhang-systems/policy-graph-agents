@@ -1,0 +1,29 @@
+{
+  "n": 45,
+  "by pipeline": {
+    "shallow": {
+      "agent": 14,
+      "simulator": 1,
+      "benchmark": 0,
+      "unclear": 0
+    },
+    "semideep": {
+      "agent": 15,
+      "simulator": 0,
+      "benchmark": 0,
+      "unclear": 0
+    },
+    "deep": {
+      "agent": 13,
+      "simulator": 1,
+      "benchmark": 1,
+      "unclear": 0
+    }
+  },
+  "total": {
+    "agent": 42,
+    "simulator": 2,
+    "benchmark": 1,
+    "unclear": 0
+  }
+}
