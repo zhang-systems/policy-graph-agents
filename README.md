@@ -8,7 +8,7 @@ I test this on the airline domain of [τ-bench](https://github.com/sierra-resear
 
 The project has two parts:
 
-- **Part 2, the main comparison (in progress):** five systems, all with the same open model (Qwen3-8B) as the agent: baseline, runtime validator, and three depths of knowledge infusion (shallow, semi-deep, deep). One model for every depth makes the comparison fair, and deep infusion needs model weights anyway.
+- **Part 2, the main comparison (done):** five systems, all with the same open model (Qwen3-8B) as the agent: baseline, runtime validator, and three depths of knowledge infusion (shallow, semi-deep, deep). One model for every depth makes the comparison fair, and deep infusion needs model weights anyway.
 - **Part 1, the earlier study (done):** the same question with Gemini as the agent, plus a RAG ablation, a neurosymbolic retriever, and the telecom domain. Its findings shaped Part 2.
 
 ## Status (2026-11-28)
@@ -20,7 +20,7 @@ The project has two parts:
 | Shallow KiL | 07Q | ✅ done (seeded) | 0.140 | 0.020 |
 | Semi-deep KiL | 08Q | ✅ done (seeded) | 0.072 | 0.000 |
 | Deep KiL | 09Q | ✅ done (seeded) | 0.237 | 0.040 |
-| Comparison | 10Q | 🛠 being built | | |
+| Comparison | 10Q | ✅ done | | |
 
 ## Demo (2:48)
 
@@ -46,7 +46,7 @@ The policy is already in the agent's prompt, but the agent does not follow it ev
 - **RQ2:** Does it matter how deeply the graph is used: only in the prompt (shallow), checked step by step before each action (semi-deep), or trained into the model (deep)?
 - **H1:** If Knowledge-infused Learning (KiL) really helps, it should flatten the pass^k curve and cut violations more than a simple runtime validator: the same rules written as code that blocks bad tool calls. If the validator is just as good, the rules belong in code, not in the model.
 
-## Part 2: one open model, five systems (in progress)
+## Part 2: one open model, five systems (done)
 
 ### Setup
 
@@ -87,7 +87,7 @@ Semi-deep KiL differs from the validator in one way: it shapes the plan **before
 
 **Seed check (notebooks 05Q and 06Q):** seeded − unseeded, paired over the same tasks, is not significant at any k for either system (also on the clean 42). Baseline: Δpass^1 = −0.003 [−0.048, +0.045]; both runs have 0 / 18 / 32 tasks that always / sometimes / never pass. Validator: Δpass^1 = +0.025 [−0.020, +0.075]; 9 / 23 / 18 vs 10 / 20 / 20. So adding seeds did not change either result.
 
-<img src="figures/results_qwen_deep_passk.png" alt="Qwen3-8B: all five systems, pass^k" width="600">
+<img src="figures/results_qwen_compare_passk.png" alt="Qwen3-8B: all five systems, pass^k" width="600">
 
 Validator − baseline, paired over the same tasks (95% bootstrap CI, * = significant; notebook 06Q; both seeded):
 
@@ -144,6 +144,39 @@ Violations per 100 dialogues (notebooks 05Q–09Q, all seeded):
 
 Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 
+### Comparison of all five systems and the three pipelines (notebook 10Q)
+
+10Q reads the saved dialogues of 05Q–09Q (no new runs), replays every one of the 2,000 dialogues with the same violation scan, and checks that it matches each notebook's totals. It groups the violations into the brief's three types, with 95% CIs over tasks.
+
+| System | pass^1 (95% CI) | pass^8 | drop 1→8 | always / sometimes / never | Type 1 illegal calls per 100 | Type 2 dialogue-level per 100 | Type 3 argument errors per 100 |
+|---|---|---|---|---|---|---|---|
+| Baseline | 0.147 [0.08, 0.22] | 0.000 | 100% | 0 / 18 / 32 | 90.8 | 202.2 | 111.2 |
+| Validator | **0.405 [0.29, 0.51]** | **0.180** | **56%** | **9 / 23 / 18** | **0.0** | 161.8 | 92.2 |
+| Shallow KiL | 0.140 [0.08, 0.20] | 0.020 | 86% | 1 / 20 / 29 | 115.5 | 237.2 | 119.5 |
+| Semi-deep KiL | 0.072 [0.04, 0.11] | 0.000 | 100% | 0 / 13 / 37 | 112.8 | 393.0 | 231.2 |
+| Deep KiL | 0.237 [0.15, 0.33] | 0.040 | 83% | 2 / 20 / 28 | 14.0 | **26.5** | **20.2** |
+
+<img src="figures/results_qwen_compare_thirds.png" alt="Violations by turn position, five systems" width="600">
+
+Each KiL system − validator, violations per 100 dialogues, paired over the same 50 tasks (negative = fewer):
+
+| Compare | Type 1 illegal calls | Type 2 dialogue-level | Type 3 argument errors |
+|---|---|---|---|
+| Shallow − validator | +115.5 [+86.8, +147.5] * | +75.5 [+18.2, +140.0] * | +27.2 [−4.5, +62.5] |
+| Semi-deep − validator | +112.8 [+90.7, +136.0] * | +231.2 [+127.0, +343.8] * | +139.0 [+75.2, +216.5] * |
+| Deep − validator | +14.0 [+8.5, +20.5] * | −135.2 [−196.0, −81.5] * | −72.0 [−98.8, −47.2] * |
+
+Hand-check, 45 failed dialogues (15 per KiL pipeline): agent 42, simulator 2, benchmark 1. The 42 agent failures sorted by the failures the brief lists (a dialogue can have more than one):
+
+| Failure (brief) | Shallow | Semi-deep | Deep | All three |
+|---|---|---|---|---|
+| acting without the required user confirmation | 7/14 | **13/15** | 4/13 | 24/42 (57%) |
+| misapplying a rule the policy states plainly | 4/14 | 9/15 | 5/13 | 18/42 (43%) |
+| passing wrong arguments to tools | 11/14 | 10/15 | 9/13 | 30/42 (71%) |
+| partially completing multi-part requests | 2/14 | 1/15 | 0/13 | 3/42 (7%) |
+| being talked out of policy by the user | 1/14 | 3/15 | 1/13 | 5/42 (12%) |
+| loops, or never replies (not in the brief's list) | 4/14 | 2/15 | **9/13** | 15/42 (36%) |
+
 **What I found (Qwen3-8B)**
 
 - **The baseline is not consistent at all.** No task passes in all 8 tries; 18 of 50 pass sometimes and 32 never pass. Illegal calls happen most in the middle and late parts of the dialogue (seeded run, early / middle / late: 95 / 122 / 146).
@@ -159,7 +192,11 @@ Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 - **Deep KiL is the best of the three depths, but still below the validator.** The agent is Qwen3-8B with a LoRA adapter, trained on about 120 good Gemini dialogues per fold plus a penalty on actions whose graph preconditions were unmet. pass^1 is 0.237 and pass^8 is 0.040 (drop 83%). It beats the baseline (+0.090), shallow (+0.098) and semi-deep (+0.165) at pass^1, all significant. But the validator is higher at every k, and the gap stays significant at k = 8 (−0.140).
 - **Training made the agent careful.** Deep made only 58 writes in 400 dialogues (the others: 422 to 946), and broke far fewer rules: 56 illegal calls (the arms without a validator: 363 to 462) and 0 malformed calls. Per write it is better too: 38% of its writes had no yes (others: 60% to 68%). Only one passing dialogue has a violation. The one rule it breaks more often: a tool call and a reply in the same turn, almost all early in the dialogue.
 - **But it also learned a new failure: thinking instead of acting.** Hand-check of 15 failed deep dialogues: the agent caused 13, the simulator 1, the benchmark 1 (task 27). In 9 of the 13, the agent calls `think` again and again, never writes to the user, and runs out of steps; sometimes it writes the user's answer itself inside `think`. The other 4 are bad writes (a basic-economy trip cancelled or changed, a certificate with no policy basis, a booking at old prices). In the simulator case, the user picked the wrong reservation.
-- **H1 does not hold, same as Part 1.** No depth of knowledge infusion beats the validator. Learning the constraints beats no knowledge and the two prompt-level depths, but it does not beat checking them at run time. A check written as code is still the most reliable way to keep an 8B agent inside tool-level policy.
+- **Depth matters, but it is not a ladder (10Q).** Deep > shallow > semi-deep, and every pair differs significantly at k = 1 and 2 (deep − shallow +0.098\*, deep − semi-deep +0.165\*, semi-deep − shallow −0.068\*). By k = 8 all three are close to 0. The middle level, where an 8B model checks itself at every step, is the worst.
+- **H1, first half (flatten the curve more than the validator): not supported.** The validator beats every KiL system at every k, on all 50 and on the clean 42 tasks, and has the flattest curve (drop 56%).
+- **H1, second half (fewer violations than the validator): mixed.** The validator wins on illegal tool calls by design. On dialogue-level violations, which a tool-call validator cannot see, deep has far fewer than the validator (−135 per 100 dialogues\*), but mostly because it acts less (58 writes vs 422). Shallow and semi-deep have more than the validator.
+- **Failure types (10Q hand-check):** wrong arguments are common at every depth. Semi-deep most often acts without confirmation (13/15); deep most often loops and never replies (9/13), a failure the brief's list does not have.
+- **Conclusion, in the brief's words: "tool-level policy belongs in code."** The validator does more than match the KiL systems: it beats all three. Structured knowledge helps where code cannot see (deep cuts dialogue-level violations; on telecom, shallow helps the agent guide the user's phone), so it belongs next to a validator, not instead of one.
 - **Runs.** A first baseline run with an older vLLM gave the same picture (pass^1 0.147, 338 illegal calls); I reran it so every Qwen system uses the same vLLM, and then once more with seeds, as I did for the validator. In the seeded baseline, trial 1 ran in two parts (16 + 34 tasks) because the Colab session stopped; both parts used seed 1 and the same settings, and the runner skips finished tasks, so no task ran twice. In the semi-deep run, the first full run was lost (its files never synced to Drive before the Colab session ended), and the Gemini API balance ran out mid-run; the run was redone and resumed, and 1 of 400 dialogues (24k context limit twice) counts as a fail. In the seeded validator run, 2 of 400 dialogues did not finish at first (one hit the 24k context limit, since blocked calls make dialogues longer; one got a tool reply τ-bench could not parse); both were rerun once and finished. Deep KiL was trained on the L4 only (Colab never gave a larger GPU): the base model was 4-bit and dialogues over 12k tokens were left out (43 of 820 examples). I used 2 folds instead of 5 so training fit in one session (6.2 h). All 400 deep dialogues finished.
 
 ## Part 1: earlier study with Gemini (done)
@@ -185,7 +222,7 @@ The notebooks of Part 1's Gemini arms and the old Qwen deep-KiL notebook (05G–
 - On τ²-bench telecom, shallow KiL beats the validator at pass^1 (+0.119*), but not at pass^8.
 - 8 of τ-bench's 50 airline answer keys break its own policy; τ²-bench fixed all 8.
 
-**Takeaway so far:** put hard rules in code first. Use structured knowledge where code cannot see, such as dialogue rules and steps on the user's phone. Part 2 tests whether this holds when all depths use one open model; so far the validator is an even stronger line on Qwen than on Gemini.
+**Takeaway:** put hard rules in code first. Use structured knowledge where code cannot see, such as dialogue rules and steps on the user's phone. Part 2 confirms this with one open model at all three depths: the validator is an even stronger line on Qwen than on Gemini.
 
 ### τ-bench airline, Gemini (50 tasks × 8 trials per arm)
 
@@ -251,7 +288,7 @@ I used an AI coding assistant to draft code and the first version of the graph J
 | Knowledge graphs | A policy graph built from a prose policy (7 actions, 29 rules, every rule traced to its source line), loaded into Neo4j and used at three depths |
 | Fine-tuning | QLoRA on Qwen3-8B (one L4) with a custom loss that penalizes actions whose graph preconditions are unmet; 2-fold training by task, adapters served with vLLM (deep KiL, Part 2) |
 | RAG / NeSy retrieval | Dense retrieval over the policy text as a controlled ablation, with rule-level recall; a neurosymbolic retriever that expands vector hits on the graph (recall 71% → 96%) |
-| Evaluation | pass^k for k = 1..8, paired bootstrap CIs, violation replay on a fresh database copy, violations by turn position, failure taxonomy, 90 dialogues read by hand |
+| Evaluation | pass^k for k = 1..8, paired bootstrap CIs, violation replay on a fresh database copy, violations by turn position, failure taxonomy (the brief's five failure types), 90 dialogues read by hand |
 | Finding benchmark bugs | Used the validator to show 8 of 50 τ-bench answer keys break the benchmark's own policy |
 | Engineering | Resumable Colab notebooks, smoke tests with time and cost estimates, hardware and vLLM version saved with every run, API keys only from secrets |
 
@@ -272,7 +309,7 @@ notebooks/
   07Q_Qwen_Shallow_KiL.ipynb         Part 2: shallow KiL, seeded runs, violation types, hand-check of 15 dialogues
   08Q_Qwen_SemiDeep_KiL.ipynb        Part 2: semi-deep KiL (plan, graph check, act at every step), planning-state analysis, hand-check
   09Q_Qwen_Deep_KiL.ipynb            Part 2: deep KiL (training data, 2-fold QLoRA, run with one adapter per fold), hand-check
-  10Q                                Part 2: comparison of all five systems (coming)
+  10Q_Qwen_Compare.ipynb             Part 2: the three KiL pipelines side by side, then all five systems; 45 hand-checks by failure type; telecom stretch goal
   11_Tau2_Telecom_Setup.ipynb        tau2-bench install and 5-task pilot
   12_Tau2_Telecom_Arms.ipynb         telecom baseline, validator, shallow KiL
   13_Tau2_Telecom_Compare.ipynb      telecom comparison, hand-check, tau2 airline answer-key check
@@ -302,6 +339,7 @@ results_qwen_<arm>/trial_1..8/       Part 2 dialogues of each Qwen system (valid
 results_qwen_<arm>_*.json / .csv     config, vLLM version, pass^k, violations, consistency, paired Δ (_vs_base, _vs_validator, _vs_noseed)
 results_qwen_<arm>_noseed/          the first, unseeded runs of the baseline and the validator (kept for the seed check)
 results_qwen_<arm>_handcheck/        failed dialogues read by hand + labels.xlsx (from 07Q on)
+results_qwen_compare_*              10Q tables: per-dialogue violations, pass^k, paired tests, hand-check, failure types
 deep_q/adapters/deep_f0, deep_f1/    training logs of the deep adapters (the weights are not in the repo: too large)
 results_gemini_<arm>/trial_1..8/     Part 1 dialogues of each Gemini arm
 results_gemini_<arm>_passk.csv       pass^k table (also _config.json, _violations.csv)
@@ -333,6 +371,7 @@ The notebooks expect this exact path: `/content/drive/MyDrive/cmsc691-10-project
 - `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–14, 16: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
 - `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 9–17: the same for semi-deep, plus the analysis of its planning states.
 - `09Q_Qwen_Deep_KiL.ipynb`, cells 1, 2, 3, 4, 9, 12–19: the same for deep KiL (no GPU needed).
+- `10Q_Qwen_Compare.ipynb`, cells 1–12, 14, 17–20: every comparison of the five systems from the saved dialogues (CPU, about 5 minutes; cell 13 is only for re-labelling the failure types).
 - `04_Policy_Graph.ipynb`: the last cells draw the full graph from the JSON without Neo4j.
 - `14_Gemini_RAG.ipynb`, cells 9–13: recompute the RAG arm's pass^k, paired tests, violations and retrieval recall (run cells 1–6 first: cell 3 makes one Gemini test call, cell 6 downloads the free MiniLM model).
 - `15_NeSy_Retrieval.ipynb`: the NeSy retrieval comparison from the RAG logs (about 1 minute, no API key).
