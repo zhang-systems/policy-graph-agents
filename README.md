@@ -96,14 +96,14 @@ Validator − baseline, paired over the same tasks (95% bootstrap CI, * = signif
 | all 50 | +0.258 [+0.155, +0.365] * | +0.234 [+0.132, +0.346] * | +0.205 [+0.106, +0.315] * | +0.180 [+0.080, +0.300] * |
 | clean 42 | +0.307 [+0.193, +0.429] * | +0.279 [+0.161, +0.404] * | +0.244 [+0.129, +0.372] * | +0.214 [+0.095, +0.333] * |
 
-Shallow KiL − validator and − baseline (notebook 07Q; compared with the unseeded 05Q and 06Q, to be recomputed with the seeded runs):
+Shallow KiL − validator and − baseline (notebook 07Q; all seeded):
 
 | Compare | Tasks | Δpass^1 | Δpass^2 | Δpass^4 | Δpass^8 |
 |---|---|---|---|---|---|
-| Shallow − validator | all 50 | −0.240 [−0.355, −0.130] * | −0.240 [−0.354, −0.135] * | −0.216 [−0.333, −0.108] * | −0.180 [−0.300, −0.060] * |
-| Shallow − validator | clean 42 | −0.286 [−0.417, −0.161] * | −0.286 [−0.416, −0.163] * | −0.257 [−0.393, −0.131] * | −0.214 [−0.357, −0.071] * |
-| Shallow − baseline | all 50 | −0.010 [−0.055, +0.033] | −0.015 [−0.057, +0.029] | +0.001 [−0.034, +0.049] | +0.020 [+0.000, +0.060] |
-| Shallow − baseline | clean 42 | −0.012 [−0.065, +0.042] | −0.018 [−0.069, +0.035] | +0.001 [−0.041, +0.059] | +0.024 [+0.000, +0.071] |
+| Shallow − validator | all 50 | −0.265 [−0.378, −0.158] * | −0.254 [−0.371, −0.144] * | −0.213 [−0.331, −0.102] * | −0.160 [−0.280, −0.040] * |
+| Shallow − validator | clean 42 | −0.315 [−0.443, −0.196] * | −0.303 [−0.435, −0.179] * | −0.254 [−0.389, −0.126] * | −0.190 [−0.333, −0.071] * |
+| Shallow − baseline | all 50 | −0.007 [−0.058, +0.037] | −0.020 [−0.066, +0.021] | −0.008 [−0.047, +0.035] | +0.020 [+0.000, +0.060] |
+| Shallow − baseline | clean 42 | −0.009 [−0.068, +0.045] | −0.024 [−0.077, +0.027] | −0.010 [−0.056, +0.043] | +0.024 [+0.000, +0.071] |
 
 Semi-deep KiL − validator, − baseline and − shallow (notebook 08Q; all seeded):
 
@@ -150,7 +150,7 @@ Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 - **The validator lifts the whole curve.** pass^1 more than doubles (0.147 → 0.405), and pass^8 rises from 0 to 0.180: 9 tasks now pass every time. The drop from k = 1 to 8 falls from 100% to 56%. Every difference is significant, on all 50 tasks and on the 42 clean ones. On Gemini (Part 1) the validator raised pass^1 only. One reason: Qwen breaks rules much more often (363 illegal calls vs. Gemini's 70), and each blocked call tells the agent which rule it broke, so it can fix the call and try again.
 - **It stops every rule break it can check.** 390 calls were blocked, none ran, and none of the 162 passing dialogues has an illegal call.
 - **It cannot see the dialogue.** It makes fewer writes than the baseline (422 vs 598), but per write the share without an explicit yes is the same (62% vs 60%). A validator on tool calls cannot catch this. This is the gap semi-deep KiL is meant to close, and the line every KiL depth now has to beat.
-- **Shallow KiL does not help an 8B model.** Adding the graph as a rule list to the prompt leaves pass^1 at the baseline's level (0.140 vs 0.147) and far below the validator (0.405). (The paired tests in the table above still use the unseeded runs; they will be recomputed.) One task now passes every time, so pass^8 is 0.020 instead of 0.
+- **Shallow KiL does not help an 8B model.** Adding the graph as a rule list to the prompt leaves pass^1 at the baseline's level (0.140 vs 0.147) and far below the validator (0.405). One task now passes every time, so pass^8 is 0.020 instead of 0.
 - **It makes the agent act more, not more carefully.** Compared with the seeded baseline, shallow runs more writes (1.64 vs 1.50 per dialogue), so it also runs more illegal calls (462 vs 363) and gets more writes rejected (352 vs 258). The share of writes without a yes does not change (61% vs 60%). A likely reason: the checklist adds about 1,100 words to every prompt, and an 8B model follows a long prompt less well. I saw tool-call loops in the failed dialogues.
 - **Hand-check of 15 failed shallow dialogues:** the agent caused 14, the simulator 1. Most often the agent made up a user id, reservation id or flight number; changed a booking without a price or a yes; picked the wrong reservation or the wrong count; or repeated the same tool call. In the simulator case, the user kept asking for insurance after a correct refusal until the turn limit.
 - **Semi-deep KiL is the lowest of all four.** At every step the agent plans, gets that action's rules from the graph, cites each one (holds / does not hold / unknown), and only then acts; nothing blocks a call afterward. pass^1 falls to 0.072, and no task passes every time (always / sometimes / never: 0 / 13 / 37). It is below the validator at every k (−0.333 at k = 1), and below the baseline (−0.075) and shallow (−0.068) at pass^1.
@@ -330,7 +330,7 @@ The notebooks expect this exact path: `/content/drive/MyDrive/cmsc691-10-project
 
 - `05Q_Qwen_Baseline.ipynb`, cells 1, 2, 3, 10–14: recompute the Qwen baseline's pass^k, seed check, violations and consistency from the saved dialogues. Cell 3 needs `GEMINI_API_KEY` in Colab Secrets but makes no call.
 - `06Q_Qwen_Validator.ipynb`, cells 1, 2, 3, 10–14: the same for the validator, plus the paired comparison with the baseline.
-- `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–15: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
+- `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–14, 16: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
 - `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 9–17: the same for semi-deep, plus the analysis of its planning states.
 - `09Q_Qwen_Deep_KiL.ipynb`, cells 1, 2, 3, 4, 9, 12–19: the same for deep KiL (no GPU needed).
 - `04_Policy_Graph.ipynb`: the last cells draw the full graph from the JSON without Neo4j.
