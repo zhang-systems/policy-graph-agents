@@ -23,7 +23,7 @@ retries succeed.
 
 ## The poster
 
-<a href="docs/poster.pdf"><img src="docs/poster.png" alt="Poster: one policy graph, five ways, one 8B model" width="100%"></a>
+<a href="figures/poster.pdf"><img src="figures/poster.png" alt="Poster: one policy graph, five ways, one 8B model" width="100%"></a>
 
 *The whole study on one page: the problem, the five systems, the three KiL workflows side by side,
 and the result. Click for the 48 × 36 in PDF.*
@@ -41,7 +41,6 @@ the five-arm Qwen study.*
 
 - [Final report](docs/final_report.pdf) — NeurIPS 2026 format, 9 content pages
 - [Presentation](docs/presentation.pptx) — 24 slides, 10 minutes
-- [Part 1 poster](figures/poster.pdf) — the earlier Gemini study, before the Qwen rebuild
 
 ---
 
@@ -582,7 +581,7 @@ load_neo4j.py, graph_draw.py         Neo4j import and graph pictures
 settings.py, pilot_*.py, ...         early Qwen phase (01-03)
 run.py, setup.py                     from tau-bench itself (MIT, Copyright Sierra)
 
-docs/                                final poster, report and presentation
+docs/                                final report and presentation
 results_qwen_<arm>/trial_1..8/       Part 2 dialogues of each Qwen system (validator: also blocks.jsonl; semi-deep: plans.jsonl)
 results_qwen_<arm>_*.json / .csv     config, vLLM version, pass^k, violations, consistency, paired Δ (_vs_base, _vs_validator, _vs_noseed)
 results_qwen_<arm>_noseed/           the first, unseeded runs of the baseline and the validator (kept for the seed check)
@@ -593,7 +592,7 @@ results_gemini_<arm>/trial_1..8/     Part 1 dialogues of each Gemini arm
 results_gemini_<arm>_passk.csv       pass^k table (also _config.json, _violations.csv)
 results_pilot/, results_vllm/        early Qwen phase
 results_nesy_retrieval.csv           NeSy table from notebook 15
-figures/                             plots and the Part 1 poster used in this README
+figures/                             plots and the poster used in this README
 tau2_telecom/                        telecom code, policy graph, and results of the 3 arms
 ```
 
