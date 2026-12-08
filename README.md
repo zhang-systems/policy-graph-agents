@@ -37,14 +37,10 @@ next under identical settings; shallow KiL cancels a booking the user had asked 
 validator blocks the illegal write and names the broken rule back to the agent; semi-deep KiL writes
 down that the request violates rule M2 and then makes the call anyway. Narrated, 2:25.*
 
-**[Open the interactive version](docs/demo.html)** — the same six scenes, but you step through them
-yourself and can stop to read a dialogue.
-
 ## Everything else
 
-- [Final report](docs/final_report.pdf) — NeurIPS 2026 format, 9 content pages
-- [Presentation](docs/presentation.pptx) — 24 slides, 10 minutes
 - [Demo video, 1080p](videos/policy-graph-demo-1080p.mp4) — download
+- Final report and slides go up after the course deadline (15 Dec 2026).
 
 ---
 
@@ -585,7 +581,7 @@ load_neo4j.py, graph_draw.py         Neo4j import and graph pictures
 settings.py, pilot_*.py, ...         early Qwen phase (01-03)
 run.py, setup.py                     from tau-bench itself (MIT, Copyright Sierra)
 
-docs/                                final report and presentation
+videos/                              the demo video
 results_qwen_<arm>/trial_1..8/       Part 2 dialogues of each Qwen system (validator: also blocks.jsonl; semi-deep: plans.jsonl)
 results_qwen_<arm>_*.json / .csv     config, vLLM version, pass^k, violations, consistency, paired Δ (_vs_base, _vs_validator, _vs_noseed)
 results_qwen_<arm>_noseed/           the first, unseeded runs of the baseline and the validator (kept for the seed check)
