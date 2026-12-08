@@ -28,19 +28,23 @@ retries succeed.
 *The whole study on one page: the problem, the five systems, the three KiL workflows side by side,
 and the result. Click for the 48 × 36 in PDF.*
 
-## The demo (2:48)
+## The demo (2:25)
 
-https://github.com/user-attachments/assets/369d70c0-2beb-4179-b856-d330fdca0154
+https://github.com/user-attachments/assets/064a25a3-76c1-4d3d-aa30-1ee01a2962bd
 
-Real dialogues replayed side by side: the same task passing once and failing the next time under
-identical settings, the validator blocking a cancellation the policy forbids, and graph rules
-against text retrieval on the same task. *The demo shows Part 1 (Gemini); the poster above covers
-the five-arm Qwen study.*
+*Six real logged dialogues, replayed side by side. The same task passes on one try and fails on the
+next under identical settings; shallow KiL cancels a booking the user had asked to reschedule; the
+validator blocks the illegal write and names the broken rule back to the agent; semi-deep KiL writes
+down that the request violates rule M2 and then makes the call anyway. Narrated, 2:25.*
+
+**[Open the interactive version](docs/demo.html)** — the same six scenes, but you step through them
+yourself and can stop to read a dialogue.
 
 ## Everything else
 
 - [Final report](docs/final_report.pdf) — NeurIPS 2026 format, 9 content pages
 - [Presentation](docs/presentation.pptx) — 24 slides, 10 minutes
+- [Demo video, 1080p](videos/policy-graph-demo-1080p.mp4) — download
 
 ---
 
