@@ -553,7 +553,7 @@ notebooks/
   05Q_Qwen_Baseline.ipynb            Part 2: baseline, seeded rerun and seed check
   06Q_Qwen_Validator.ipynb           Part 2: runtime validator, seeded rerun, paired comparison with 05Q and seed check
   07Q_Qwen_Shallow_KiL.ipynb         Part 2: shallow KiL, seeded runs, violation types, hand-check of 15 dialogues
-  08Q_Qwen_SemiDeep_KiL.ipynb        Part 2: semi-deep KiL (plan, graph check, act at every step), planning-state analysis, hand-check
+  08Q_Qwen_SemiDeep_KiL.ipynb        Part 2: semi-deep KiL (plan, graph check, act at every step), the retrieval step shown on its own and on one real logged step, planning-state analysis, hand-check
   09Q_Qwen_Deep_KiL.ipynb            Part 2: deep KiL (training data, 2-fold QLoRA, run with one adapter per fold), hand-check
   10Q_Qwen_Compare.ipynb             Part 2: the three KiL pipelines side by side, then all five systems; 45 hand-checks by failure type; telecom stretch goal
   11_Tau2_Telecom_Setup.ipynb        tau2-bench install and 5-task pilot
@@ -618,7 +618,7 @@ saved dialogues without spending anything:
 - `05Q_Qwen_Baseline.ipynb`, cells 1, 2, 3, 10–14: recompute the Qwen baseline's pass^k, seed check, violations and consistency. Cell 3 needs `GEMINI_API_KEY` in Colab Secrets but makes no call.
 - `06Q_Qwen_Validator.ipynb`, cells 1, 2, 3, 10–14: the same for the validator, plus the paired comparison with the baseline.
 - `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–14, 16: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
-- `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 9–17: the same for semi-deep, plus the analysis of its planning states.
+- `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 5, 10–19: the same for semi-deep, plus the analysis of its planning states. Cell 5 runs the graph retrieval on its own and cell 15 opens one real logged agent step end to end — the nine rules the graph returned, the agent's verdict on each, and the write call it made after marking one “does not hold”.
 - `09Q_Qwen_Deep_KiL.ipynb`, cells 1, 2, 3, 4, 9, 12–19: the same for deep KiL (no GPU needed).
 - `10Q_Qwen_Compare.ipynb`, cells 1–12, 14, 17–20: every comparison of the five systems (CPU, about 5 minutes; cell 13 is only for re-labelling the failure types).
 - `04_Policy_Graph.ipynb`: the last cells draw the full graph from the JSON without Neo4j.
