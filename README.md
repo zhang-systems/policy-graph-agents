@@ -1,14 +1,12 @@
 # policy-graph-agents
 
-**Does turning an LLM agent's text policy into a graph make it follow the rules more consistently?**
+**I spent six weeks trying to make an AI agent follow rules by giving it a knowledge graph. A few hundred lines of plain Python beat it.**
 
-No. A runtime validator — the same rules written as a few hundred lines of code — beat every depth
-of knowledge infusion at every retry level. That refutes the hypothesis I started with, and it is
-the headline of this repository.
+This repository is the whole attempt, including the part where I was wrong.
 
-An evaluation study of rule-following in LLM tool-calling agents on τ-bench airline, with paired
-bootstrap statistics and hand-checked failures. 15 agent setups and 5,760 multi-turn dialogues in
-total; the final five-arm comparison is 2,000 of them.
+An evaluation study of rule-following in LLM tool-calling agents on τ-bench airline: 15 agent
+setups, 5,760 multi-turn dialogues, paired bootstrap statistics, 90 failed dialogues read by hand.
+The final comparison is five systems over 2,000 of those dialogues.
 
 | System | Where the policy enters | pass^1 | pass^8 |
 |---|---|---|---|
@@ -25,103 +23,114 @@ retries succeed.
 
 <a href="figures/poster.pdf"><img src="figures/poster.png" alt="Poster: one policy graph, five ways, one 8B model" width="100%"></a>
 
-*The whole study on one page: the problem, the five systems, the three KiL workflows side by side,
-and the result. Click for the 48 × 36 in PDF.*
+*The whole study on one page: the problem, the five systems, the three workflows side by side, and
+the result. Click for the 48 × 36 in PDF.*
 
 ## The demo (2:25)
 
 https://github.com/user-attachments/assets/064a25a3-76c1-4d3d-aa30-1ee01a2962bd
 
 *Six real logged dialogues, replayed side by side. The same task passes on one try and fails on the
-next under identical settings; shallow KiL cancels a booking the user had asked to reschedule; the
-validator blocks the illegal write and names the broken rule back to the agent; semi-deep KiL writes
-down that the request violates rule M2 and then makes the call anyway. Narrated, 2:25.*
-
-## Everything else
+next under identical settings. Shallow KiL cancels a booking the user had asked to reschedule. The
+validator blocks the illegal write and names the broken rule back to the agent. Semi-deep KiL writes
+down that the request violates rule M2, then makes the call anyway.*
 
 - [Demo video, 1080p](videos/policy-graph-demo-1080p.mp4) — download
-- Final report and slides go up after the course deadline (15 Dec 2026).
 
 ---
 
 # The story
 
-## It starts with an agent that already knows the rules
+## An agent that already knows the rules
 
-A customer-service agent gets a long policy in plain text (`wiki.md`): *do not cancel a trip that
-has already been flown*, *get an explicit yes before you change anything*, and twenty-four more like
-them. The policy sits in the agent's prompt on every single turn.
+A customer-service agent books, changes and cancels flights by calling tools against a live
+database. It is given the airline's policy in plain text — `wiki.md`, twenty-six numbered bullets.
+*Do not cancel a trip that has already been flown. Get an explicit yes before you change anything.*
+And twenty-four more like them.
+
+That policy sits in the agent's prompt. Every turn. All of it.
 
 It breaks the policy anyway. In my baseline runs the agent cancelled an itinerary that had already
 flown, changed a cabin without checking the fare, and wrote to the database without asking the user
 to confirm.
 
-The part that actually bothered me was not the breaking. It was the **inconsistency**. At
-temperature zero, with the same prompt and the same settings, **18 of 50 tasks passed on some trials
-and failed on others**. The agent can do those tasks. It cannot do them reliably. That is a
-different problem from "the model isn't good enough," and it needs a different fix.
+## The part that actually bothered me
+
+Not the breaking. The **inconsistency**.
+
+At temperature zero, same prompt, same settings, **18 of 50 tasks passed on some trials and failed
+on others**. Not hard tasks. The same task, twice, different answer.
+
+The agent can do those tasks. It cannot do them reliably. That is a different problem from "the
+model isn't good enough," and it needs a different fix.
 
 τ-bench measures exactly this with **pass^k**: a task counts only if the agent solves it in all *k*
 tries. My baseline goes from 0.147 at k=1 to **0.000** at k=8. Not one task out of fifty survives
 eight attempts.
 
-## The question I set out to answer
+## The question, and the bet
 
-Knowledge-infused learning is the obvious remedy: stop giving the model prose, give it structure.
-But KiL has been evaluated on single-turn tasks, not on agents that call tools across many turns. So:
+Knowledge-infused learning is the obvious answer: stop handing the model prose, hand it structure.
+But KiL has been tested on single-turn tasks, not on agents calling tools across many turns. So I
+asked:
 
-- **RQ1.** If the policy is written as a graph instead of prose, does the agent become more consistent?
+- **RQ1.** If the policy is a graph instead of prose, does the agent get more consistent?
 - **RQ2.** Does it matter *how deeply* the graph is used — only in the prompt, checked step by step
   before each action, or trained into the model?
-- **H1.** If KiL really helps, it should flatten the pass^k curve and cut violations **more than a
-  runtime validator** holding the same rules as code. If the validator is just as good, the rules
-  belong in code, not in the model.
 
-H1 is the one that matters, because it is the one that can be wrong.
+And then the one that could go against me:
+
+> **H1.** If KiL really helps, it should flatten the pass^k curve and cut violations **more than a
+> runtime validator** holding the same rules as code. If the validator is just as good, the rules
+> belong in code, not in the model.
+
+H1 is the one that matters, because it is the one that can be wrong. I wrote it down before the
+first run so I could not move it afterward.
 
 ## One graph, five ways
 
 I converted all 26 bullets of `wiki.md` into a policy graph by hand: **7 write actions, 29 leaf
-conditions, 19 "ask the user first" items, 6 OR/AND gates**. Every condition keeps the policy bullet
-it came from (G1, C3, …), and I checked each one against the original line. The content is
-unchanged; only the form is. That constraint is the whole point — if the scores differ, the
-difference can only come from the form, not from knowledge I smuggled in during conversion.
+conditions, 19 "ask the user first" items, 5 global rules, 6 OR/AND gates**. Every condition keeps
+the bullet it came from (G1, C3, …), and I checked each one against the original line.
 
-Then I tagged every condition:
+The content is unchanged. Only the form is. That constraint is the whole point — if the scores
+differ, the difference can only come from the form, not from knowledge I smuggled in while
+converting.
+
+Then I tagged every condition, and this is where the project turned:
 
 | | | |
 |---|---|---|
 | **24 of 29** | *data* rules | checkable against the database — flight status, cabin class, booking date |
 | **5 of 29** | *dialogue* rules | only visible in the conversation — did the agent actually **ask**? |
 
-**This split turned out to be the hinge of the entire project.** A validator sitting between the
-agent and the database can enforce the 24 and is structurally blind to the 5. That gap is the only
-room knowledge infusion has.
+A validator sitting between the agent and the database can enforce the 24. It is structurally blind
+to the 5. **That gap is the only room knowledge infusion has.**
 
-One example of each. Rule **C3** forbids cancelling a segment that has already been flown — flight
-status is a database field, so the validator reads it and refuses the call outright. Rule **B5**
-requires the agent to *ask* whether the user wants travel insurance before booking — the database
-does not record whether the question was asked, so a validator inspecting the `book_reservation`
-call cannot tell a compliant booking from a non-compliant one.
+One rule of each kind. **C3** forbids cancelling a segment that has already been flown — flight
+status is a database field, so the validator reads it and refuses the call. **B5** requires the
+agent to *ask* whether the user wants travel insurance before booking — the database never records
+whether the question was asked, so a validator inspecting the `book_reservation` call cannot tell a
+compliant booking from a non-compliant one.
 
-Five systems, all on the same base model, all from that one graph:
+Five systems, same base model, all from that one graph:
 
 | System | How the graph enters |
 |---|---|
 | Baseline | it doesn't — the prose policy, as τ-bench ships it |
-| Runtime validator | the 24 data rules as Python; checks every write call and blocks illegal ones |
-| Shallow KiL | the graph rendered as explicit rules and appended to the prompt |
-| Semi-deep KiL | before each tool call the agent states its plan, gets that action's rules from the graph, and rules on each one — holds, does not hold, or unknown — then acts |
-| Deep KiL | LoRA fine-tuning with an extra loss on actions whose graph preconditions are unmet; at run time nothing is checked |
+| Runtime validator | the 24 data rules as Python; checks every write call, blocks the illegal ones |
+| Shallow KiL | the graph rendered as explicit rules, appended to the prompt |
+| Semi-deep KiL | before each tool call the agent states its plan, gets that action's rules from the graph, and rules on each one — holds, does not hold, unknown — then acts |
+| Deep KiL | QLoRA fine-tuning with an extra loss on actions whose graph preconditions are unmet; at run time nothing is checked |
 
-**The channels do not stack.** The shallow checklist is appended only in the shallow arm; the
-semi-deep retrieval runs only in the semi-deep arm; the deep arm runs with `wiki.md` alone and the
-graph living in the adapter weights. Each level receives the graph through exactly one channel,
-which is what makes this an ablation rather than an accumulation.
+**The channels do not stack.** The shallow checklist is appended only in the shallow arm. The
+semi-deep retrieval runs only in the semi-deep arm. The deep arm runs with `wiki.md` alone and the
+graph living in the adapter weights. Each level gets the graph through exactly one channel, which is
+what makes this an ablation instead of a pile.
 
-Semi-deep differs from the validator in one way that matters: it shapes the plan **before** the call
-instead of vetoing the call afterward. So in principle it can reach the 5 dialogue rules the
-validator cannot see. That was the design's whole bet.
+Semi-deep differs from the validator in one way that matters: it shapes the plan **before** the
+call, instead of vetoing the call after. So in principle it can reach the 5 dialogue rules the
+validator cannot see. That was the design's bet.
 
 ## What happened
 
@@ -135,41 +144,44 @@ validator line sits above every infusion arm at every k, and its lead over the b
 with k — it helps most exactly where consistency is tested hardest. That is what refutes the first
 half of H1.*
 
-pass^1 more than doubled (0.147 → 0.405) and pass^8 rose from 0 to 0.180: nine tasks now pass every
+pass^1 more than doubled, 0.147 → 0.405. pass^8 went from 0 to 0.180: nine tasks now pass every
 single time, where none did before. The drop from k=1 to k=8 fell from 100% to 56%. Every difference
 is significant, on all 50 tasks and on the 42 clean ones.
 
+Three things happened inside the ladder, and none of them is what the ladder predicts.
+
 **Putting the graph in the prompt changed nothing.** Shallow minus baseline is −0.007 at k=1 and the
 interval covers zero. The 1,107 words the structured checklist adds to every prompt bought no
-behaviour change — the rules were already there, in prose, in the same prompt.
+behaviour change. The rules were already there, in prose, in the same prompt.
 
-**Making the model check its own preconditions made it worse than doing nothing.** Semi-deep is
-−0.075* below the baseline and the lowest arm of the five.
+**Making the model check its own preconditions made it worse than doing nothing.** Semi-deep sits
+0.075 below the baseline and is the lowest arm of the five.
 
-**Training the graph into the weights was the only infusion that helped** (+0.090* over the
-baseline) — and it still sat significantly below the validator at every k.
+**Training the graph into the weights was the only infusion that helped** — +0.090 over the baseline
+— and it still sat significantly below the validator at every k.
 
-So the order is **deep > shallow > semi-deep**, every pair separating significantly at k=1 and 2.
-Not the shallow-to-deep order the KiL ladder predicts. The middle rung is the worst one.
+So the order is **deep > shallow > semi-deep**, every pair separating at k=1 and 2. Not the
+shallow-to-deep order the KiL ladder predicts. The middle rung is the worst one.
 
 ## Why each level behaves the way it does
 
 The ranking only makes sense once you look at what each arm actually did.
 
-**Shallow does nothing** because the knowledge was already present. Restating the same rules as a
+**Shallow does nothing, because the knowledge was already there.** Restating the same rules as a
 structured list made the prompt about 1,100 words longer, and an 8B model follows a long prompt
-less well, not more. It ran *more* writes than the baseline (1.64 vs 1.50 per dialogue), so it also
-ran more illegal calls (462 vs 363) and got more writes rejected.
+less well, not more. It ran *more* writes than the baseline (1.64 vs 1.50 per dialogue), so it ran
+more illegal calls too — 462 against 363.
 
-**Semi-deep fails because an 8B model is a lenient auditor of itself.** The checks were complete —
-6,722 steps, no rule left uncited — but **65% of its verdicts were "holds."** Before a write, its
-own check flagged a missing confirmation 8 times, while **644 writes ran without one**. It made 124
-writes that its own check had just said were not allowed. It would write down that a precondition
-failed, and then act anyway, often in the very next turn.
+**Semi-deep fails because an 8B model is a lenient judge of itself.** The checks were complete:
+6,722 steps, not one rule left uncited. But **65% of its verdicts were "holds."** Before a write,
+its own check flagged a missing confirmation 8 times, while **644 writes ran without one**. It made
+**124 writes that its own check had just said were not allowed** — often in the very next turn.
+Appendix H of the report prints one of them in full: the agent marks the cancellation gate *does not
+hold*, lists the four reasons, and cancels the reservation anyway.
 
-There is a second, structural weakness: the retrieval target is chosen by the model. The graph is
-queried for the action the model has just named. Name the wrong action, and the model then cites the
-wrong rules perfectly.
+There is a second weakness, and it is structural. The retrieval target is chosen by the model. The
+graph is queried for the action the model has just named. Name the wrong action, and the model then
+cites the wrong rules perfectly.
 
 **Deep helps, and then stops acting.** Training worked on its own terms — the penalty on
 precondition-violating actions fell from 0.46 to 0.004 in one epoch, and the model learned not to
@@ -177,38 +189,38 @@ emit such a call. But at run time it often cannot tell whether a call *would* vi
 precondition, so it declines to act. It made **58 writes across 400 dialogues**, against the
 validator's 422.
 
-That last number is why I do not claim deep's violation numbers as a win. Deep is the only arm that
-goes *below* the validator on the dialogue-level rules a validator cannot see (−135.2* per 100
-dialogues). But a system that acts seven times less often will commit fewer violations whether or
-not it understands the policy. **I cannot separate compliance from passivity on this evidence, and
-I say so in the limitations.**
+That number is why I do not claim deep's violation counts as a win. Deep is the only arm that goes
+*below* the validator on the dialogue-level rules a validator cannot see, by 135 violations per 100
+dialogues. But a system that acts seven times less often will commit fewer violations whether or not
+it understands the policy. **I cannot separate compliance from passivity on this evidence, and I say
+so in the limitations.**
 
 <img src="figures/results_qwen_compare_thirds.png" alt="Violations by position in the dialogue, five systems" width="600">
 
 *Compliance decays as the conversation goes on. In every arm except deep, 47–54% of dialogue-level
-breaches fall in the last third of the dialogue; deep is the exception at 36%, because it has
-largely stopped acting by then. This locates the failure in the agent's working context, not in one
-bad first decision — which is why a check at the tool boundary, re-run identically every time, beats
-a model trying to hold the rules in its head for thirty turns.*
+breaches fall in the last third; deep is the exception at 36%, because it has largely stopped acting
+by then. This puts the failure in the agent's working context, not in one bad first decision — which
+is why a check at the tool boundary, re-run identically every time, beats a model trying to hold
+twenty-nine rules in its head for thirty turns.*
 
 ## Reading the failures by hand
 
 The brief asked for 30 failed trajectories read by hand. I read **45** — fifteen from each infusion
 arm — sampled from tasks that pass in some trials and fail in others, because those are the tasks
-reliability is about.
+reliability is about. With Part 1's telecom check that comes to 90 dialogues read start to finish.
 
 **Whose fault were they?** The agent's: 42 of 45, against 2 for the simulated user and 1 for the
 benchmark. So this is not noise from an unreliable user simulator.
 
 **Each arm fails in the way its own design invites.** The arm built to check confirmations skips
-confirmations most (semi-deep, 13 of 15). The arm trained to avoid illegal actions stops acting.
+confirmations most — semi-deep, 13 of 15. The arm trained to avoid illegal actions stops acting.
 
 **One failure mode had to be added to the taxonomy.** In a *think loop* the model calls the `think`
-tool over and over, never replies to the user, and begins writing what it imagines the user said
+tool over and over, never replies to the user, and starts writing what it imagines the user said
 next. It accounts for 15 of the 42 agent failures and concentrates hard in deep infusion: **9 of
 that arm's 13**. Training the policy into the weights made the model careful, and also made it
-hesitant, and the hesitation has a failure signature of its own. The brief's list of failure types
-does not contain it.
+hesitant, and the hesitation has a failure signature of its own. The brief's list does not contain
+it, because the brief was written for prose-policy agents.
 
 ---
 
@@ -218,21 +230,20 @@ These cost real time. Each one changed how I work.
 
 **The agent model had to change mid-project.** Part 1 ran on `gemini-3.1-flash-lite`. Deep infusion
 needs open weights, and comparing depths across different models proves nothing about depth. So
-every arm was rebuilt on Qwen3-8B rather than compared across models. Part 1 results are kept,
-labelled as Gemini, and kept out of the main claim.
+every arm was rebuilt on Qwen3-8B rather than compared across models. The lesson: **the deepest arm
+constrains the whole design.** Pick the base model for the hardest arm before you run the easiest
+one. Part 1 results are kept, labelled as Gemini, and kept out of the main claim.
 
 **A script renamed a result folder and an eleven-hour run was gone.** The first full semi-deep run
 never made it to Drive before the Colab session ended. The rule now: **nothing renames result
-folders from code.** Automate the computation, not the bookkeeping around it. Results are renamed by
-hand or moved to an archive folder, never by a script.
+folders from code.** Automate the computation, not the bookkeeping around it.
 
 **The benchmark's own answer keys break its policy.** I ran the validator against τ-bench's ground
 truth and it flagged **8 of the 50 tasks** (10, 16, 19, 26, 27, 34, 45, 46). Task 26's official
 answer cancels an itinerary that has already flown, which violates C3. A second bug sits in the
-environment itself: `update_reservation_flights` writes the new flights but never saves the new
-cabin class. So every number in this repository is reported **twice** — over all 50 tasks and over
-the clean 42 — and the ranking of the five systems is identical under both. (τ²-bench later fixed
-all 8.)
+environment: `update_reservation_flights` writes the new flights but never saves the new cabin
+class. So every number here is reported **twice** — over all 50 tasks and over the clean 42 — and
+the ranking of the five systems is identical under both. (τ²-bench later fixed all 8.)
 
 **A user-simulator setting differed between arms.** Caught by reading logs, before any result was
 used. This is why every run now saves its own config, vLLM version and hardware next to its
@@ -251,7 +262,7 @@ calls make dialogues longer, and one got a tool reply τ-bench could not parse; 
 and finished. The notebooks are resumable because of this, not by foresight.
 
 **Free options first, and they all failed.** Groq API, Qwen3-8B and Qwen3-32B on free Colab GPUs,
-free Gemini tiers — each was tried and each is recorded with the reason it did not work, before I
+free Gemini tiers — each was tried, and each is recorded with the reason it did not work, before I
 moved to the paid API after a 10-task pilot.
 
 ---
@@ -259,31 +270,39 @@ moved to the paid API after a 10-task pilot.
 # What it means
 
 **Enforce tool-level policy in code.** The 24 data-checkable conditions became a few hundred lines
-that lifted pass^1 from 0.147 to 0.405 with zero illegal calls executed and no training cost. Deep
+that lifted pass^1 from 0.147 to 0.405, with zero illegal calls executed and no training cost. Deep
 infusion spent 6.2 GPU-hours to reach 0.237.
 
 **Do not ask a small model to audit itself.** It will write down that a precondition failed and then
-act anyway. If you want the semi-deep structure, keep the retrieval step but give the verdict to
-code.
+act anyway — 124 times, in my logs. If you want the semi-deep structure, keep the retrieval step and
+give the verdict to code.
 
 **Knowledge infusion earns one position: the rules code cannot see.** Deep cut dialogue-level
 violations 135 per 100 dialogues below the validator. And on τ²-bench telecom — dual control, where
-the user also runs tools on their own phone — shallow KiL beat the validator outright (+0.119* at
-k=1) while the validator's own lead over the baseline collapsed from +0.104* on airline to a
+the user also runs tools on their own phone — shallow KiL beat the validator outright (+0.119 at
+k=1) while the validator's own lead over the baseline collapsed from +0.104 on airline to a
 non-significant +0.003. That is the setting a tool-call validator is blind to by construction.
 
-**The next experiment is the obvious one and I did not run it:** validator *and* deep infusion
+**Passing is not complying, and this is the finding I did not expect.** Final-state scoring compares
+the database at the end with a goal state. It gives full marks to a policy-violating path that
+happens to land on the right state. Of the validator's 162 passing dialogues, **55 broke a
+dialogue-level rule it cannot inspect**. On telecom, 46 of 100 passing baseline dialogues resume a
+line whose contract has ended — forbidden by the policy — and collect full reward. If you score only
+the end state, you are not measuring compliance at all.
+
+**The next experiment is the obvious one, and I did not run it:** validator *and* deep infusion
 together, same 50 × 8 protocol. They repair disjoint violation types. If the pair beats the
-validator alone, policy belongs in both places; if not, it belongs only in code and the question
+validator alone, policy belongs in both places. If not, it belongs only in code and the question
 closes.
 
 ---
 
-# Full results
+# The numbers
 
-## Part 2: one open model, five systems
+Everything above traces to these. Open what you want to check.
 
-### Setup
+<details>
+<summary><b>Part 2 setup — one open model, five systems</b></summary>
 
 - **Agent:** Qwen3-8B on vLLM 0.34.0, thinking off, temperature 0.0, hermes tool parser.
 - **Customer:** the same Gemini user simulator (`gemini-3.1-flash-lite`) as in Part 1. Only the agent is tested.
@@ -292,7 +311,10 @@ closes.
 - **Statistics:** pass^k for k = 1..8 with 95% bootstrap CIs; paired comparisons over the same tasks, 10,000 resamples. A difference counts only when the interval excludes zero. That rule was fixed before the first run.
 - **Simulator seeds:** from 07Q on, trial *t* gives seed *t* to every user-simulator call (`qwen_run.py`), so the 8 trials use 8 different seeds and every system meets the same 8. Gemini accepts the seed and repeats a reply for the same seed. 05Q and 06Q were rerun with seeds; the first, unseeded runs are kept as `results_qwen_base_noseed` and `results_qwen_validator_noseed` for a seed check.
 
-### Per-system results (05Q–09Q, all seeded)
+</details>
+
+<details>
+<summary><b>Per-system results (05Q–09Q, all seeded)</b></summary>
 
 | System | pass^1 (95% CI) | pass^8 | drop 1→8 | blocked calls | illegal calls run | write without a yes | passing dialogues with a violation |
 |---|---|---|---|---|---|---|---|
@@ -312,7 +334,10 @@ k for either system (also on the clean 42). Baseline Δpass^1 = −0.003 [−0.0
 have 0 / 18 / 32 tasks that always / sometimes / never pass. Validator Δpass^1 = +0.025
 [−0.020, +0.075]; 9 / 23 / 18 vs 10 / 20 / 20. Adding seeds did not change either result.
 
-### Paired comparisons
+</details>
+
+<details>
+<summary><b>Paired comparisons (* = 95% CI of Δ excludes zero)</b></summary>
 
 Validator − baseline (06Q, both seeded):
 
@@ -354,7 +379,10 @@ Deep KiL (09Q):
 | Deep − shallow | all 50 | +0.098 [+0.013, +0.188] * | +0.098 [+0.034, +0.169] * | +0.059 [+0.018, +0.112] * | +0.020 [+0.000, +0.060] |
 | Deep − shallow | clean 42 | +0.113 [+0.015, +0.220] * | +0.116 [+0.043, +0.202] * | +0.070 [+0.021, +0.135] * | +0.024 [+0.000, +0.071] |
 
-### Violations per 100 dialogues (05Q–09Q, all seeded)
+</details>
+
+<details>
+<summary><b>Violations per 100 dialogues</b></summary>
 
 | Type | Violation | Baseline | Validator | Shallow | Semi-deep | Deep |
 |---|---|---|---|---|---|---|
@@ -367,12 +395,10 @@ Deep KiL (09Q):
 | 3 | any tool error | 106.5 | 83.0 | 117.0 | 183.5 | 20.2 |
 | 3 | malformed call | 4.8 | 9.2 | 2.5 | 47.8 | 0.0 |
 
-Type 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
+Types 2 and 3 are automatic proxies; I checked them by reading failed dialogues.
 
-### All five systems grouped by the brief's three types (10Q)
-
-10Q reads the saved dialogues of 05Q–09Q (no new runs), replays every one of the 2,000 dialogues
-with the same violation scan, and checks that it matches each notebook's totals.
+Grouped by the brief's three types (10Q replays all 2,000 saved dialogues with one scan and checks
+the totals against each notebook):
 
 | System | pass^1 (95% CI) | pass^8 | drop 1→8 | always / sometimes / never | Type 1 per 100 | Type 2 per 100 | Type 3 per 100 |
 |---|---|---|---|---|---|---|---|
@@ -390,7 +416,10 @@ Each KiL system − validator, paired over the same 50 tasks (negative = fewer):
 | Semi-deep − validator | +112.8 [+90.7, +136.0] * | +231.2 [+127.0, +343.8] * | +139.0 [+75.2, +216.5] * |
 | Deep − validator | +14.0 [+8.5, +20.5] * | −135.2 [−196.0, −81.5] * | −72.0 [−98.8, −47.2] * |
 
-### Hand-check: 45 failed dialogues, 15 per KiL pipeline
+</details>
+
+<details>
+<summary><b>Hand-check: 45 failed dialogues, 15 per KiL pipeline</b></summary>
 
 Agent 42, simulator 2, benchmark 1. The 42 agent failures sorted by the failure types the brief
 lists (a dialogue can have more than one):
@@ -417,16 +446,18 @@ What the reading showed, arm by arm:
   are bad writes: a basic-economy trip cancelled or changed, a certificate with no policy basis, a
   booking at old prices.
 
-### Also worth saying about deep
+**Also worth saying about deep.** The agent is Qwen3-8B with a LoRA adapter, trained on about 120
+good Gemini dialogues per fold plus a penalty on actions whose graph preconditions were unmet,
+**2 folds split by task** so no task is ever tested by a model that saw it (verified: 0 of 400
+dialogues answered by the wrong adapter). Training made it more careful per action: 38% of its
+writes had no yes, against 60–68% for the others, 0 malformed calls, and only one passing dialogue
+with a violation. The one rule it breaks *more* often is a tool call and a reply in the same turn,
+almost all early in the dialogue.
 
-The agent is Qwen3-8B with a LoRA adapter, trained on about 120 good Gemini dialogues per fold plus
-a penalty on actions whose graph preconditions were unmet, **2 folds split by task** so no task is
-ever tested by a model that saw it (verified: 0 of 400 dialogues answered by the wrong adapter).
-Training made it more careful per action: 38% of its writes had no yes, against 60–68% for
-the others, 0 malformed calls, and only one passing dialogue with a violation. The one rule it
-breaks *more* often is a tool call and a reply in the same turn, almost all early in the dialogue.
+</details>
 
-## Part 1: the earlier study with Gemini
+<details>
+<summary><b>Part 1: the earlier study with Gemini (airline, telecom, RAG, NeSy retrieval)</b></summary>
 
 Part 1 asked the same question with `gemini-3.1-flash-lite` as the agent, plus a RAG ablation, a
 neurosymbolic retriever, and the telecom domain. Its findings shaped Part 2. The Part 1 notebooks
@@ -486,7 +517,7 @@ measures retrieval only — an agent run with NeSy is future work.*
 *This is the one place the order flips, and the reason is structural. Here the **user** runs tools on
 their own phone, so a validator sitting on the agent's tool calls can check only 11% of the
 answer-key calls — it is blind by construction, and its lead over the baseline collapses to +0.003,
-not significant. Shallow KiL beats it by +0.119* at k=1, because the graph's troubleshooting steps
+not significant. Shallow KiL beats it by +0.119 at k=1, because the graph's troubleshooting steps
 make the agent guide the user through nearly twice as many phone fixes (4.5 vs 2.4 per dialogue).
 But look at where the curves end: shallow's pass^8 equals the baseline's. It converts "never pass"
 tasks into "sometimes pass" (never: 19 → 11), not into "always pass." More knowledge made the agent
@@ -515,7 +546,11 @@ dialogues resume a line whose contract has ended, which `main_policy.md` forbids
 full reward. On Qwen, 7 of the 29 semi-deep dialogues that passed contained an illegal tool call.
 This is why violations are reported separately from pass^k throughout.
 
-## Use of AI tools
+</details>
+
+---
+
+# Use of AI tools
 
 I used an AI coding assistant to draft code and the first version of the graph JSON. I verified the
 output with tests — for example, replaying every answer key through the validator, which is how the
@@ -524,7 +559,7 @@ differed between arms, was caught this way and fixed before any result was used.
 hand-check, AI first suggested a label for each dialogue; I read every dialogue and confirmed or
 changed the label.
 
-## Skills shown
+# Skills shown
 
 | Area | What it shows |
 |---|---|
@@ -539,7 +574,7 @@ changed the label.
 **Stack:** Python, vLLM, LiteLLM, Gemini API, Hugging Face Transformers + PEFT (LoRA),
 sentence-transformers, Neo4j, pandas, matplotlib, Playwright, Google Colab.
 
-## Repository layout
+# Repository layout
 
 The files sit in one flat folder on purpose: the notebooks import the `.py` files and read the
 `results_*` folders from the same folder, so the repo can be dropped into Colab and run as it is.
@@ -596,7 +631,7 @@ figures/                             plots and the poster used in this README
 tau2_telecom/                        telecom code, policy graph, and results of the 3 arms
 ```
 
-## How to run
+# How to run
 
 All notebooks run on Google Colab. The project folder is a clone of tau-bench with my files added on
 top, because the notebooks run `pip install -e .` inside it.
@@ -618,7 +653,7 @@ saved dialogues without spending anything:
 - `05Q_Qwen_Baseline.ipynb`, cells 1, 2, 3, 10–14: recompute the Qwen baseline's pass^k, seed check, violations and consistency. Cell 3 needs `GEMINI_API_KEY` in Colab Secrets but makes no call.
 - `06Q_Qwen_Validator.ipynb`, cells 1, 2, 3, 10–14: the same for the validator, plus the paired comparison with the baseline.
 - `07Q_Qwen_Shallow_KiL.ipynb`, cells 1, 2, 3, 9–14, 16: shallow KiL's pass^k, paired tests, violation types and the hand-check summary.
-- `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 5, 10–19: the same for semi-deep, plus the analysis of its planning states. Cell 5 runs the graph retrieval on its own and cell 15 opens one real logged agent step end to end — the nine rules the graph returned, the agent's verdict on each, and the write call it made after marking one “does not hold”.
+- `08Q_Qwen_SemiDeep_KiL.ipynb`, cells 1, 2, 3, 4, 5, 10–19: the same for semi-deep, plus the analysis of its planning states. Cell 5 runs the graph retrieval on its own, and cell 15 opens one real logged agent step end to end — the nine rules the graph returned, the agent's verdict on each, and the write call it made after marking one "does not hold".
 - `09Q_Qwen_Deep_KiL.ipynb`, cells 1, 2, 3, 4, 9, 12–19: the same for deep KiL (no GPU needed).
 - `10Q_Qwen_Compare.ipynb`, cells 1–12, 14, 17–20: every comparison of the five systems (CPU, about 5 minutes; cell 13 is only for re-labelling the failure types).
 - `04_Policy_Graph.ipynb`: the last cells draw the full graph from the JSON without Neo4j.
@@ -645,7 +680,7 @@ re-running: run the install cells of 11, copy each result to
 `cmsc691-10-tau2/`, and run `13_Tau2_Telecom_Compare.ipynb` (free, CPU, 2–3 minutes). Its last part
 also needs the airline project folder from step 1.
 
-## References
+# References
 
 - Yao, S., Shinn, N., Razavi, P., and Narasimhan, K. (2024). τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains. arXiv:2406.12045
 - Barres, V., Dong, H., Ray, S., Si, X., and Narasimhan, K. (2025). τ²-bench: Evaluating Conversational Agents in a Dual-Control Environment. arXiv:2506.07982
